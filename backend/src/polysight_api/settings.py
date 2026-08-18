@@ -7,6 +7,7 @@ prefijo ``POLYSIGHT_API_`` para distinguir claramente este repo de los otros dos
 
 from __future__ import annotations
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -28,6 +29,9 @@ class Settings(BaseSettings):
     # NOTES.md). Son la única pieza que falta para activar el modo remote.
     classification_checkpoint_path: str | None = None
     classification_checkpoint_sha256: str | None = None
+    classification_api_url: str | None = None
+    classification_api_token: str | None = None
+    classification_api_timeout_seconds: float = Field(default=12.0, gt=0, le=60)
     segmentation_checkpoint_path: str | None = None
     segmentation_checkpoint_sha256: str | None = None
     segmentation_threshold: float = 0.5

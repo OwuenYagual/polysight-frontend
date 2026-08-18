@@ -117,3 +117,9 @@ Qué debe contener ese notebook para el gateway (¿demo de los endpoints?, ¿sol
 referencia a los notebooks de entrenamiento de `polysight`/`polysight-seg`?) se define
 en una sesión aparte, una vez el equipo tenga los checkpoints reales y haya corrido las
 pruebas de paridad de Fase 2-3.
+
+## Fase 7 — API de clasificación desacoplada
+`[x]` Completada y probada.
+El gateway puede consumir `polysight` mediante su contrato HTTP en lugar de cargar el
+checkpoint directamente. El modo `remote` conserva resultados parciales y arranca en
+estado degradado cuando segmentación todavía no está configurada.

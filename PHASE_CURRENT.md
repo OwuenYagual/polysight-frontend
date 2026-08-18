@@ -2,9 +2,12 @@
 
 ## Fase activa
 
-Ninguna fase de código está activa ahora mismo. Las Fases 0-5 de `BACKLOG.md` están
-completas **y verificadas contra checkpoints reales** (ver evidencia abajo). Solo queda
-la Fase 6 (notebook y empaquetado del `.zip` de entrega).
+Ninguna fase de código está activa ahora mismo. Las Fases 0-5 y 7 de `BACKLOG.md` están
+completas. Solo queda la Fase 6 (notebook y empaquetado del `.zip` de entrega).
+
+La Fase 7 desacopló clasificación del proceso del gateway: PolySight App consume ahora
+la API auditada en `http://127.0.0.1:8101`, mantiene segmentación independiente y
+devuelve resultados parciales cuando uno de los servicios no está disponible.
 
 ## Estado real al cierre de este bloque de trabajo (2026-08-18, segunda parte)
 
