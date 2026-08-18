@@ -1,0 +1,22 @@
+# Python (backend/)
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# Node (frontend/)
+node_modules/
+dist/
+.vite/
+
+# Checkpoints — nunca se versionan (ver AGENTS.md, "Regla de oro sobre checkpoints")
+*.pt
+*.pth
+*.pt.sha256
+
+# Editor / OS
+.DS_Store
+.vscode/
+.idea/

@@ -1,0 +1,38 @@
+[project]
+name = "polysight-api"
+version = "0.1.0"
+description = "Gateway HTTP que combina los modelos de clasificación y segmentación de PolySight para polysight-frontend."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.30",
+  "python-multipart>=0.0.9",
+  "pydantic>=2.7",
+  "pydantic-settings>=2.3",
+  "Pillow>=10.3",
+]
+
+[project.optional-dependencies]
+remote = [
+  "torch>=2.2",
+  "torchvision>=0.17",
+  "segmentation-models-pytorch>=0.3.4",
+]
+
+[dependency-groups]
+dev = [
+  "pytest>=8.2",
+  "httpx>=0.27",
+  "ruff>=0.5",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/polysight_api"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
