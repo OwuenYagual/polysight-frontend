@@ -12,11 +12,10 @@ from polysight_api import routes
 from polysight_api.errors import AnalysisRequestError
 from polysight_api.inference.classification import (
     ClassificationService,
-    ClassificationServiceError,
 )
+from polysight_api.inference.classification_api import ClassificationApiService
 from polysight_api.inference.segmentation import (
     SegmentationService,
-    SegmentationServiceError,
 )
 from polysight_api.mock_data import CLASSIFICATION_MODEL_ID, SEGMENTATION_MODEL_ID
 from polysight_api.settings import get_settings
@@ -30,30 +29,32 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.segmentation_service = SegmentationService()
 
     if settings.mode == "remote":
-        # Fallar explícitamente al arrancar si falta cualquiera de los dos
-        # checkpoints, en vez de dejar que el primer /analyses falle de forma
-        # confusa. Ver AGENTS.md "Regla de oro sobre checkpoints".
-        if not settings.classification_checkpoint_path:
-            raise ClassificationServiceError(
-                "POLYSIGHT_API_MODE=remote requiere POLYSIGHT_API_CLASSIFICATION_CHECKPOINT_PATH."
+        if settings.classification_api_url:
+            app.state.classification_service = ClassificationApiService(
+                base_url=settings.classification_api_url,
+                token=settings.classification_api_token,
+                timeout_seconds=settings.classification_api_timeout_seconds,
             )
-        if not settings.segmentation_checkpoint_path:
-            raise SegmentationServiceError(
-                "POLYSIGHT_API_MODE=remote requiere POLYSIGHT_API_SEGMENTATION_CHECKPOINT_PATH."
+        elif settings.classification_checkpoint_path:
+            app.state.classification_service.load(
+                checkpoint_path=settings.classification_checkpoint_path,
+                expected_sha256=settings.classification_checkpoint_sha256,
+                model_id=CLASSIFICATION_MODEL_ID,
             )
-        app.state.classification_service.load(
-            checkpoint_path=settings.classification_checkpoint_path,
-            expected_sha256=settings.classification_checkpoint_sha256,
-            model_id=CLASSIFICATION_MODEL_ID,
-        )
-        app.state.segmentation_service.load(
-            checkpoint_path=settings.segmentation_checkpoint_path,
-            expected_sha256=settings.segmentation_checkpoint_sha256,
-            model_id=SEGMENTATION_MODEL_ID,
-            threshold=settings.segmentation_threshold,
-        )
+        if settings.segmentation_checkpoint_path:
+            app.state.segmentation_service.load(
+                checkpoint_path=settings.segmentation_checkpoint_path,
+                expected_sha256=settings.segmentation_checkpoint_sha256,
+                model_id=SEGMENTATION_MODEL_ID,
+                threshold=settings.segmentation_threshold,
+            )
 
-    yield
+    try:
+        yield
+    finally:
+        close = getattr(app.state.classification_service, "close", None)
+        if close is not None:
+            close()
 
 
 app = FastAPI(

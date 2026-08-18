@@ -103,7 +103,7 @@ class ClassificationService:
                 )
 
         self._device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-        checkpoint = torch.load(path, map_location=self._device, weights_only=False)
+        checkpoint = torch.load(path, map_location=self._device, weights_only=True)
 
         try:
             classes: list[str] = checkpoint["classes"]

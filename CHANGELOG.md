@@ -2,6 +2,20 @@
 
 > Log append-only. Entradas nuevas al tope. Nunca se edita una entrada pasada.
 
+## 2026-08-18 08:42 -0500 — Clasificación desacoplada mediante API HTTP
+
+- Añadido un cliente validado para `POST /v1/classifications`, con timeout, token
+  opcional, detección JPEG/PNG y rechazo de respuestas top-3 incompatibles.
+- El gateway selecciona la API externa mediante
+  `POLYSIGHT_API_CLASSIFICATION_API_URL`; conserva como alternativa el checkpoint
+  local existente.
+- El modo `remote` permite disponibilidad parcial: clasificación puede operar aunque
+  segmentación aún no esté configurada, sin sustituir resultados por datos mock.
+- La carga local de clasificación usa `weights_only=True` para reducir la superficie
+  de deserialización del checkpoint.
+- Añadidas pruebas del adaptador HTTP, del estado degradado y de la respuesta parcial;
+  la suite y Ruff pasan antes de publicar.
+
 ## 2026-08-18 — Automatización del arranque local (sin pegar variables de entorno)
 
 - Se agregaron `iniciar-backend.ps1` e `iniciar-frontend.ps1` en la raíz del

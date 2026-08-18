@@ -124,16 +124,20 @@ def test_remote_mode_runs_end_to_end_with_synthetic_checkpoints(
         assert 0.0 <= segmentation["coverage_ratio"] <= 1.0
 
 
-def test_remote_mode_fails_fast_without_checkpoint_paths(monkeypatch) -> None:
+def test_remote_mode_starts_degraded_without_checkpoint_paths(monkeypatch) -> None:
     monkeypatch.setenv("POLYSIGHT_API_MODE", "remote")
     monkeypatch.delenv("POLYSIGHT_API_CLASSIFICATION_CHECKPOINT_PATH", raising=False)
+    monkeypatch.delenv("POLYSIGHT_API_CLASSIFICATION_API_URL", raising=False)
     monkeypatch.delenv("POLYSIGHT_API_SEGMENTATION_CHECKPOINT_PATH", raising=False)
 
-    with (
-        pytest.raises(Exception, match="requiere POLYSIGHT_API_CLASSIFICATION_CHECKPOINT_PATH"),
-        TestClient(app),
-    ):
-        pass
+    with TestClient(app) as client:
+        response = client.get("/api/v1/health")
+    assert response.status_code == 200
+    assert response.json()["status"] == "degraded"
+    assert response.json()["services"] == {
+        "classification": "unavailable",
+        "segmentation": "unavailable",
+    }
 
 
 def test_remote_mode_fails_fast_with_wrong_sha256(
