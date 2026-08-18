@@ -2,6 +2,30 @@
 
 > Log append-only. Entradas nuevas al tope. Nunca se edita una entrada pasada.
 
+## 2026-08-18 — Automatización del arranque local (sin pegar variables de entorno)
+
+- Se agregaron `iniciar-backend.ps1` e `iniciar-frontend.ps1` en la raíz del
+  monorepo: cada uno instala/actualiza dependencias (`uv sync --extra remote` /
+  `pnpm install`) y arranca el servidor correspondiente con un solo comando.
+- Se generó `backend/.env` (excluido de git por `.gitignore`, igual que los
+  checkpoints) con `POLYSIGHT_API_MODE=remote` y las rutas reales de los
+  checkpoints del usuario ya cargadas, para que `pydantic-settings` las lea
+  automáticamente al arrancar. Antes había que pegar 4 líneas de
+  `$env:POLYSIGHT_API_...` en PowerShell cada sesión; ahora no es necesario.
+- Se reescribió `GUIA_PROBAR_INTERFAZ.md` para reflejar el nuevo flujo de 2
+  comandos, y se agregó una sección de preguntas frecuentes aclarando (a) que el
+  frontend nunca fue modificado respecto al diseño original entregado por Owuen
+  (verificado: un solo commit copió `frontend/` íntegro y ningún commit posterior
+  tocó `frontend/src/`), y (b) por qué `cecum.jpg` no muestra máscara de
+  segmentación (0% de cobertura es el resultado correcto — imagen sin pólipo — no
+  un error; el rectángulo verde visible en esa imagen es un overlay del propio
+  video del endoscopio, ya incrustado en el `.jpg` original de HyperKvasir, no
+  algo generado por PolySight).
+- Lo único que sigue sin poder automatizarse es la existencia física de los
+  archivos `.pt`: no se pueden empaquetar en git por tamaño (~48 MB y ~294 MB) ni
+  por la regla de oro de `AGENTS.md`, así que el usuario debe tenerlos una vez en
+  su carpeta de Descargas antes de la primera ejecución.
+
 ## 2026-08-18 — Fases 2-3: verificación con checkpoints reales (parity test)
 
 - Christian entregó los checkpoints reales: `best.pt` de clasificación (SHA-256
