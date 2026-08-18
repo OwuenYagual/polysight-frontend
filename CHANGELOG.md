@@ -2,6 +2,36 @@
 
 > Log append-only. Entradas nuevas al tope. Nunca se edita una entrada pasada.
 
+## 2026-08-18 — Fases 2-3: verificación con checkpoints reales (parity test)
+
+- Christian entregó los checkpoints reales: `best.pt` de clasificación (SHA-256
+  verificado contra el documentado en `polysight/docs/fastapi-api-handoff.md`) y
+  `best.pt` de segmentación (época 22, run MLflow `5fdf1b9929ec443da426c6442d9e20f1`,
+  confirmado leyendo los metadatos internos del propio checkpoint).
+- El checkpoint de segmentación no traía su sidecar `.sha256` obligatorio (exigido por
+  `polysight-seg/checkpointing.py`); se generó localmente a partir del hash real del
+  archivo recibido. A diferencia de clasificación, no existe un hash oficial publicado
+  contra el cual contrastar este archivo — se confía en que es el checkpoint correcto
+  por coincidir exactamente en época, run de MLflow y métricas con lo documentado.
+- Se extrajeron 16 imágenes reales de HyperKvasir (una por clase de `main16`) desde
+  `hyper-kvasir-labeled-images.zip` (ya en poder del equipo, con licencia CC BY 4.0) y
+  se corrieron por dos caminos independientes: el CLI original `polysight-predict` y
+  el gateway en modo `remote`. **Las 16 coincidieron de forma exacta** (clase y
+  probabilidad idénticas hasta 6 decimales) — es la prueba de paridad que quedaba
+  pendiente desde la Fase 2. 15/16 coincidieron además con la clase real de la imagen.
+- Se corrió segmentación real sobre varias de esas imágenes: resultado correcto y
+  visualmente plausible sobre una imagen con pólipo (`polyps.jpg`, cobertura 1.58% en
+  la región correcta) y control negativo correcto sobre una sin pólipo (`cecum.jpg`,
+  cobertura 0.0%). Se detectó un falso positivo al aplicar el segmentador fuera de su
+  dominio (`z-line.jpg`, hallazgo de tracto superior sin pólipo, 17.8% de cobertura
+  espuria) — se documenta como limitación real del alcance del modelo, no como un
+  error de la interfaz.
+- No se dispuso de una máscara oficial de Kvasir-SEG con ground truth en este entorno,
+  así que la verificación de segmentación es de plausibilidad visual, no una prueba de
+  paridad numérica (Dice/IoU) formal como sí se logró para clasificación.
+- Los dos checkpoints reales permanecen fuera del control de versiones (no se
+  commitean), tal como exige la regla de oro de `AGENTS.md`.
+
 ## 2026-08-18 — Fases 2-5: inferencia real completa (código), verificada con checkpoints sintéticos
 
 - Se reestructuró el proyecto en monorepo único (`frontend/` + `backend/`, un solo

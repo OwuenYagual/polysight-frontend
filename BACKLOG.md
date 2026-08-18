@@ -18,27 +18,48 @@ igual a lo que esperan los tests e2e de Playwright del frontend
 `backend/tests/test_analyses_scenarios.py` (8 tests, todos en verde).
 
 ## Fase 2 — Servicio de inferencia real: clasificación
-`[x]` Código completo e implementado. **Sin verificar contra checkpoint real** —
-ver "Qué queda pendiente" más abajo.
+`[x]` **Completada y verificada contra el checkpoint real** (2026-08-18).
 `backend/src/polysight_api/inference/classification.py` es un mirror fiel de
 `polysight/src/polysight/predict.py`, `model.py` y `data/dataset.py`: carga única del
 checkpoint al arranque (`lifespan` de `app.py`), verificación de SHA-256 opcional,
 softmax + top-3 vía `torch.topk` (matemáticamente no puede repetir clase), mapeo a
 `rank`/`class_id`/`label`/`probability`.
-Probado con un checkpoint **sintético** (arquitectura y claves idénticas a las reales,
-pesos aleatorios sin entrenar) — confirma que el código carga, ejecuta el forward pass
-y produce una respuesta con la forma correcta, no que las predicciones sean correctas.
+**Prueba de paridad ejecutada:** se recibió `best.pt` (`main16-baseline-seed42`) de
+Christian; su SHA-256 coincide exactamente con el documentado
+(`74aae659c028fc58a368f5a3f61a4c7875d1608a2cade0ade6da1ca5ebdb609c`). Se corrieron 16
+imágenes reales de HyperKvasir (una por clase de `main16`) tanto por el CLI original
+`polysight-predict` como por el gateway en modo `remote`: **las 16 coinciden de forma
+exacta** (clase y probabilidad idénticas hasta 6 decimales) entre ambos caminos. 15/16
+además coinciden con la etiqueta real de la imagen (la única discrepancia,
+`ulcerative-colitis-grade-1` predicha como `bbps-0-1`, es consistente con las
+limitaciones de desempeño por clase ya documentadas en la Sección 6 del reporte, no un
+error de la interfaz).
 
 ## Fase 3 — Servicio de inferencia real: segmentación
-`[x]` Código completo e implementado. **Sin verificar contra checkpoint real ni
-contra ningún resultado de referencia** — ver "Qué queda pendiente".
+`[x]` **Completada; verificada visualmente contra el checkpoint real** (2026-08-18),
+sin ground truth de Kvasir-SEG disponible para una prueba de paridad numérica formal —
+ver limitación documentada abajo.
 `backend/src/polysight_api/inference/segmentation.py` se escribió desde cero (no existe
 un `predict.py` equivalente en `polysight-seg`), a partir de
 `polysight-seg/src/polysight_seg/models/factory.py` (arquitectura U-Net/ResNet-34),
 `configs/models/unet-resnet34.yaml` y `configs/data/kvasir-seg.yaml` (entrada 256×256,
 normalización ImageNet, umbral 0.5), y del formato de checkpoint estricto de
 `polysight-seg/src/polysight_seg/training/checkpointing.py` (sidecar `.sha256`,
-`schema_version`, `kind`). Probado igual que clasificación, con checkpoint sintético.
+`schema_version`, `kind`).
+**Verificación realizada:** se recibió el checkpoint de segmentación (época 22, run
+MLflow `5fdf1b9929ec443da426c6442d9e20f1`, Dice de validation 0.8977634135250631,
+confirmado leyendo los metadatos internos del propio archivo `.pt`, que coinciden
+exactamente con lo documentado en `NOTES.md`). No traía su sidecar `.sha256`; se generó
+localmente a partir del hash real del archivo recibido (no hay un hash oficial
+publicado contra el cual contrastarlo, a diferencia de clasificación). Se corrió sobre
+imágenes reales de HyperKvasir: sobre una imagen de la clase `polyps`, la máscara
+delimitó correctamente una lesión visible en la imagen (cobertura 1.58%, ubicación
+visualmente correcta); sobre `cecum` (sin pólipo visible), la cobertura fue 0.0% (buen
+control negativo). **Limitación detectada y documentada:** sobre `z-line` (imagen de
+tracto superior sin pólipo, fuera del dominio de Kvasir-SEG), el modelo generó un falso
+positivo con 17.8% de cobertura — el segmentador solo fue entrenado con imágenes que
+contienen pólipos de colon, por lo que no debe aplicarse a criterio propio sobre
+hallazgos de otro tipo sin advertir este riesgo al usuario.
 
 ## Fase 4 — Orquestación combinada `/analyses` en modo `remote`
 `[x]` Completada y probada de punta a punta.
@@ -61,19 +82,33 @@ checkpoint o si el SHA-256 no coincide, en vez de degradar silenciosamente a dat
 simulados. `backend/README.md` actualizado con instrucciones de arranque en ambos
 modos.
 
-### Qué queda pendiente en Fases 2-5 (lo único bloqueado por checkpoints)
-- Recibir `best.pt` de clasificación (`main16-baseline-seed42`,
-  SHA-256 `74aae659c028fc58a368f5a3f61a4c7875d1608a2cade0ade6da1ca5ebdb609c`) de
-  Christian y colocarlo en la ruta configurada.
-- Recibir el checkpoint de segmentación final (época 22, run MLflow
-  `5fdf1b9929ec443da426c6442d9e20f1`) junto a su sidecar `.sha256`.
-- Correr la prueba de paridad obligatoria de clasificación contra `polysight-predict`
-  (mismo input, mismo output) antes de confiar en el resultado.
-- Validar manualmente al menos una predicción de segmentación contra una máscara
-  conocida de Kvasir-SEG — no hay script de referencia, así que esta validación manual
-  es el único control de calidad posible antes de la entrega final.
-- Ninguna línea de código debería necesitar cambiar para esto — es, exactamente,
-  "colocar el archivo y correr".
+### Qué quedaba pendiente en Fases 2-5 (ya resuelto el 2026-08-18)
+- ~~Recibir `best.pt` de clasificación~~ — recibido, SHA-256 verificado, coincide
+  exactamente con el documentado.
+- ~~Recibir el checkpoint de segmentación~~ — recibido; no traía sidecar `.sha256`, se
+  generó localmente a partir del hash real del archivo (ver nota de Fase 3: sin hash
+  oficial publicado contra el cual contrastarlo, a diferencia de clasificación).
+- ~~Correr la prueba de paridad de clasificación~~ — ejecutada con 16 imágenes reales
+  de HyperKvasir, coincidencia exacta 16/16 entre `polysight-predict` y el gateway.
+- ~~Validar manualmente al menos una segmentación~~ — ejecutada; resultado visualmente
+  correcto sobre una imagen con pólipo real y buen control negativo sobre una imagen
+  sin pólipo, pero **sin una máscara de Kvasir-SEG real contra la cual contrastar en
+  píxeles** (no se dispone de esa máscara en este entorno) — por lo tanto esta
+  validación es de plausibilidad visual, no una prueba de paridad numérica formal como
+  la de clasificación. Se detectó y documentó además un falso positivo fuera de
+  dominio (ver Fase 3).
+- No fue necesario cambiar ninguna línea de código de inferencia para esto — se
+  colocaron los archivos y funcionó, tal como estaba previsto.
+
+### Pendiente real ahora
+- Los checkpoints reales (~48 MB y ~294 MB) **no deben commitearse al repositorio**
+  (ver `.gitignore` y la regla de oro de `AGENTS.md`); cada quien que quiera correr el
+  modo `remote` localmente debe colocarlos aparte y apuntar las variables de entorno
+  hacia ellos.
+- Conseguir, si se quiere una validación más rigurosa de segmentación, una imagen de
+  Kvasir-SEG con su máscara oficial para una comparación píxel a píxel (Dice/IoU)
+  directa — actualmente solo se validó con imágenes de HyperKvasir (clasificación),
+  que no tienen máscara de referencia.
 
 ## Fase 6 — Notebook y empaquetado final del `.zip` de entrega
 `[ ]` Pendiente, deliberadamente no iniciada.

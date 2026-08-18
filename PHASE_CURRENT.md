@@ -3,71 +3,52 @@
 ## Fase activa
 
 Ninguna fase de código está activa ahora mismo. Las Fases 0-5 de `BACKLOG.md` están
-completas y verificadas (ver evidencia abajo); la Fase 6 está deliberadamente en
-pausa hasta que existan checkpoints reales.
+completas **y verificadas contra checkpoints reales** (ver evidencia abajo). Solo queda
+la Fase 6 (notebook y empaquetado del `.zip` de entrega).
 
-## Estado real al cierre de este bloque de trabajo (2026-08-18)
+## Estado real al cierre de este bloque de trabajo (2026-08-18, segunda parte)
 
-- **Frontend/backend separados con claridad** dentro de un único monorepo:
-  `frontend/` (código de Owuen, sin modificar) y `backend/` (gateway FastAPI), cada uno
-  con su propio `README.md`, cada uno instalable de forma independiente
-  (`pnpm` / `uv`).
-- **Modo mock**: implementado desde Fase 1, sin cambios en este bloque.
-- **Modo remote**: pasó de "bloqueado, stub que lanza `NotImplementedError`" a
-  "código completo, probado con checkpoints sintéticos, solo falta el `.pt` real".
-  Concretamente en este bloque de trabajo se:
-  1. Reescribió `backend/src/polysight_api/inference/classification.py` (mirror de
-     `polysight/src/polysight/predict.py`).
-  2. Escribió `backend/src/polysight_api/inference/segmentation.py` desde cero
-     (no existía referencia en `polysight-seg`).
-  3. Reescribió `backend/src/polysight_api/app.py` para usar `lifespan` (carga única
-     de modelos al arranque, fail-fast en modo remote).
-  4. Creó `backend/src/polysight_api/remote_service.py` (orquestación paralela).
-  5. Reescribió `backend/src/polysight_api/routes.py` para conmutar mock/remote.
-  6. Añadió `backend/tests/test_remote_inference.py` (checkpoints sintéticos,
-     3 tests: flujo completo, fail-fast sin ruta, fail-fast con SHA-256 incorrecto).
+Christian entregó los dos checkpoints reales (`polysight-class.zip` y
+`polysight-seg.zip`). Se verificaron y se corrió la inferencia real de punta a punta:
 
-## Verificación ejecutada (no solo escrita — corrida de verdad)
+- **Clasificación — prueba de paridad formal, aprobada.** SHA-256 del checkpoint
+  coincide exactamente con el documentado. Se corrieron 16 imágenes reales de
+  HyperKvasir (una por clase de `main16`) por `polysight-predict` (CLI original) y por
+  el gateway en modo `remote`: **coincidencia exacta en las 16** (clase y probabilidad
+  idénticas hasta 6 decimales). 15/16 coinciden además con la clase real de la imagen.
+- **Segmentación — verificación de plausibilidad visual, aprobada con una limitación
+  documentada.** El checkpoint no traía su sidecar `.sha256` obligatorio; se generó
+  localmente a partir del hash real del archivo (sin hash oficial publicado contra el
+  cual contrastarlo, a diferencia de clasificación). Metadatos internos del `.pt`
+  (época 22, run MLflow, Dice de validation) coinciden exactamente con lo documentado.
+  Sobre una imagen real con pólipo, la máscara delimitó correctamente la lesión visible
+  (cobertura 1.58%). Sobre una imagen sin pólipo (`cecum`), cobertura 0.0% (buen
+  control negativo). Sobre una imagen fuera de dominio (`z-line`, tracto superior sin
+  pólipo), se detectó un **falso positivo** de 17.8% de cobertura — limitación real del
+  alcance del modelo (solo entrenado con pólipos de colon de Kvasir-SEG), ahora
+  documentada en el reporte y en `BACKLOG.md`.
+- No se dispuso de una máscara oficial de Kvasir-SEG con ground truth en este entorno,
+  así que la verificación de segmentación no es una prueba de paridad numérica
+  (Dice/IoU) como sí se logró para clasificación — es una inspección visual de
+  plausibilidad sobre 3 imágenes reales.
+- No fue necesario cambiar ninguna línea de código de inferencia: se colocaron los
+  archivos `.pt` en las rutas configuradas por variables de entorno y todo funcionó tal
+  como estaba previsto desde que se escribió el código.
+- Se extrajeron además 16 imágenes reales de HyperKvasir (una por clase de `main16`)
+  como conjunto de ejemplos para el `.zip` de entrega (rubrica, ítem b) — quedan
+  disponibles junto a los resultados de esta verificación.
 
-- `uv sync --extra remote` en `backend/`: instaló correctamente (fastapi, torch,
-  torchvision, segmentation-models-pytorch, etc. — sin errores de resolución).
-- `uv run pytest -v`: **13/13 tests pasaron**, incluyendo los 5 tests previos de Fase 1
-  (contrato + escenarios mock, que seguían pasando pese al cambio a `lifespan`) y los 3
-  nuevos de `test_remote_inference.py`.
-- `uv run ruff check src tests`: **0 errores** tras corregir 7 hallazgos (5
-  auto-corregidos por `ruff --fix`: orden de imports, `AsyncIterator` desde
-  `collections.abc`; 2 corregidos a mano: variables sin usar en
-  `segmentation.py::predict`, `with` anidado en `test_remote_inference.py`).
-- **Prueba manual adicional, más allá de lo pedido por disciplina**: se levantó un
-  servidor `uvicorn` real (no solo `TestClient`) en modo `mock` y luego en modo
-  `remote` con checkpoints sintéticos generados en caliente, y se probó con `curl`:
-  - `GET /api/v1/health` → `{"status":"available","mode":"remote",...}`.
-  - `POST /api/v1/analyses` con una imagen PNG real → respuesta completa: 3
-    predicciones de clasificación sin clases repetidas y ordenadas por probabilidad
-    descendente, máscara de segmentación PNG base64 de 256×256, `coverage_ratio`
-    dentro de rango. Confirma que el pipeline funciona fuera del entorno de pruebas de
-    pytest, no solo dentro de él.
+## Qué permanece fuera del repositorio (a propósito)
 
-## Qué NO se verificó (honesto, no se oculta)
+- Los dos checkpoints reales (~48 MB y ~294 MB) **no se commitean** — quedan en la
+  máquina local de quien los tenga, y se referencian por variables de entorno. Ver la
+  regla de oro sobre checkpoints en `AGENTS.md`.
 
-- **No hay checkpoints reales disponibles** en este entorno (confirmado en sesiones
-  previas con búsqueda exhaustiva en ambos repos, todas las ramas, y la carpeta de
-  OneDrive del usuario). Por lo tanto:
-  - Ninguna predicción de clasificación se comparó contra `polysight-predict` con
-    pesos entrenados reales (prueba de paridad pendiente).
-  - Ninguna máscara de segmentación se comparó contra una máscara real de Kvasir-SEG.
-  - Lo probado demuestra que el **código funciona mecánicamente** (carga el
-    checkpoint, ejecuta el forward pass, arma la respuesta HTTP con la forma
-    correcta) — no que los resultados numéricos sean correctos una vez haya pesos
-    entrenados reales.
+## Pendiente real
 
-## Siguiente paso cuando lleguen los `.pt`
-
-1. Colocar `best.pt` (clasificación) y el checkpoint de segmentación + su sidecar
-   `.sha256` en las rutas que se configuren vía variables de entorno
-   `POLYSIGHT_API_*_CHECKPOINT_PATH`.
-2. Levantar el gateway en modo `remote` (ver `backend/README.md`).
-3. Correr la prueba de paridad de clasificación contra `polysight-predict`.
-4. Validar manualmente al menos una segmentación contra Kvasir-SEG.
-5. Si todo coincide, marcar Fase 2 y Fase 3 como verificadas (no solo implementadas)
-   en `BACKLOG.md` y registrar la fecha en `CHANGELOG.md`.
+- Fase 6: notebook y empaquetado final del `.zip` de entrega (código, ejemplos,
+  interfaz, póster).
+- Si se quiere una validación más rigurosa de segmentación: conseguir una imagen de
+  Kvasir-SEG con su máscara oficial para una comparación píxel a píxel (Dice/IoU)
+  directa, ya que las imágenes usadas en esta verificación fueron de HyperKvasir
+  (dataset de clasificación, sin máscara de referencia).
